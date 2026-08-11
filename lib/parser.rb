@@ -109,12 +109,21 @@ module Parser
 
     parsed = JSON.parse(message[json_start..])
     inner_message = parsed.delete('message') || message
-    if parsed.key?('duration') && !parsed.key?(JID)
-      parsed['duration'] = parsed['duration'] / MS_PER_SECOND
-    end
-    [parsed, inner_message]
+    [parsed.key?(JID) ? parsed : with_duration_in_seconds(parsed), inner_message]
   rescue JSON::ParserError
     [nil, message]
+  end
+
+  # Rails reports duration in milliseconds and OTLP expects seconds. An app is
+  # free to log anything, so a duration that is not a number is dropped rather
+  # than converted: one odd line must not fail the whole batch.
+  def with_duration_in_seconds(parsed)
+    return parsed unless parsed.key?('duration')
+
+    milliseconds = Float(parsed['duration'], exception: false)
+    return parsed.except('duration') unless milliseconds
+
+    parsed.merge('duration' => milliseconds / MS_PER_SECOND)
   end
 
   def valid_json_position?(message, pos)
@@ -124,5 +133,5 @@ module Parser
   conceal :parse_syslog_message, :skip_whitespace, :read_octet_count,
           :valid_octet_prefix?, :read_message, :extract_priority,
           :build_entry, :parse_structured_message, :parse_json_message,
-          :valid_json_position?
+          :with_duration_in_seconds, :valid_json_position?
 end

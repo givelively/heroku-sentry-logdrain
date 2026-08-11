@@ -43,8 +43,9 @@ module Parser
     # private below here
     #
 
+    # status comes straight from an app's JSON log, so it is not always a number
     def severity_from_http_status(status)
-      status >= HTTP_ERROR_THRESHOLD ? [17, 'ERROR'] : [9, 'INFO']
+      Float(status, exception: false).to_i >= HTTP_ERROR_THRESHOLD ? [17, 'ERROR'] : [9, 'INFO']
     end
 
     def severity_from_string(severity_str)

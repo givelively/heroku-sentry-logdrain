@@ -90,6 +90,33 @@ RSpec.describe Parser do
         expect(entry.message).to eq(message_target)
         expect(entry.parsed).to eq(parsed_target)
       end
+
+      context 'when duration is a numeric string' do
+        let(:json_body) do
+          '{"method":"POST","path":"/carts","status":201,"duration":"40.64",' \
+            '"message":"[201] POST /carts"}'
+        end
+
+        it 'converts it from milliseconds to seconds' do
+          entry = described_class.parse_logplex_body(body).first
+
+          expect(entry.parsed['duration']).to eq(0.04064)
+        end
+      end
+
+      context 'when duration is not a number' do
+        let(:json_body) do
+          '{"method":"POST","path":"/carts","status":201,"duration":null,' \
+            '"message":"[201] POST /carts"}'
+        end
+
+        it 'keeps the entry and drops the duration' do
+          entry = described_class.parse_logplex_body(body).first
+
+          expect(entry.message).to eq('[201] POST /carts')
+          expect(entry.parsed).not_to have_key('duration')
+        end
+      end
     end
 
     context 'with sidekiq JSON message' do
