@@ -149,6 +149,45 @@ RSpec.describe App do
       end
     end
 
+    context 'with a batch whose app log line has a non-numeric JSON field' do
+      let(:app_msg) { "<134>1 2026-04-03T19:57:09+00:00 host app web.1 - #{json_msg}" }
+      let(:platform_msg) do
+        '<45>1 2026-04-03T19:57:09+00:00 host app heroku web.1 - Process exited with status 143'
+      end
+      let(:logplex_body) do
+        "#{app_msg.bytesize} #{app_msg}#{platform_msg.bytesize} #{platform_msg}"
+      end
+      let(:bodies_target) { ['checkout finished', 'Process exited with status 143'] }
+
+      define_method(:post_batch) do
+        post '/', logplex_body,
+             'CONTENT_TYPE' => 'application/logplex-1',
+             'HTTP_LOGPLEX_DRAIN_TOKEN' => default_token
+      end
+
+      context 'when duration is null' do
+        let(:json_msg) { '{"duration":null,"message":"checkout finished"}' }
+
+        it 'returns 200 and forwards every line in the batch' do
+          post_batch
+
+          expect(last_response.status).to eq(200)
+          expect(records.map(&:body)).to eq(bodies_target)
+        end
+      end
+
+      context 'when status is a string' do
+        let(:json_msg) { '{"status":"200","message":"checkout finished"}' }
+
+        it 'returns 200 and forwards every line in the batch' do
+          post_batch
+
+          expect(last_response.status).to eq(200)
+          expect(records.map(&:body)).to eq(bodies_target)
+        end
+      end
+    end
+
     context 'when the logger cache is unavailable' do
       before { OTLP.instance_variable_set(:@loggers, nil) }
       after { OTLP.setup(exporter:, drain_entries: app.drain_map.values) }

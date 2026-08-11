@@ -23,6 +23,20 @@ RSpec.describe Parser::Severity do
       entry = make_entry.call('jid' => 'abc', 'severity' => 'WARN')
       expect(described_class.resolve_severity(entry)).to eq([13, 'WARN'])
     end
+
+    context 'when the HTTP status is a string' do
+      it 'resolves severity from its numeric value' do
+        entry = make_entry.call('status' => '503')
+        expect(described_class.resolve_severity(entry)).to eq([17, 'ERROR'])
+      end
+    end
+
+    context 'when the HTTP status is not a number' do
+      it 'falls back to INFO instead of raising' do
+        entry = make_entry.call('status' => 'ok')
+        expect(described_class.resolve_severity(entry)).to eq([9, 'INFO'])
+      end
+    end
   end
 
   describe '.severity_from_priority' do
